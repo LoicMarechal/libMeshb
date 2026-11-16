@@ -19,7 +19,7 @@
 
 int main()
 {
-   int   i, NmbVer, NmbQad, ver, dim, *RefTab, (*QadTab)[5], (*TriTab)[4];
+   int   i, NmbVer, NmbQad, ver, dim, *RefTab, (*QadTab)[5], (*TriTab)[4], *MapTab;
    //int   TypTab[ GmfMaxTyp ], SizTab[ GmfMaxTyp ];
    //void *BegTab[ GmfMaxTyp ], *EndTab[ GmfMaxTyp ];
    int64_t InpMsh, OutMsh;
@@ -127,12 +127,18 @@ int main()
    /* Write the triangle mesh           */
    /*-----------------------------------*/
 
-   if(!(OutMsh = GmfOpenMesh("tri.meshb", GmfWrite, ver, dim)))
+   if(!(OutMsh = GmfOpenMesh("tri.mesh", GmfWrite, ver, dim)))
       return(1);
+
+   MapTab = malloc( (NmbVer+1) * sizeof(int) );
+   for(i=1;i<=NmbVer;i++)
+      MapTab[i] = i+1;
+
+   MapTab[NmbVer] = 1;
 
    // Write the vertices
    GmfSetKwd(OutMsh, GmfVertices, NmbVer);
-   GmfSetBlock(OutMsh, GmfVertices, 1, NmbVer, 0, NULL, NULL,
+   GmfSetBlock(OutMsh, GmfVertices, 1, NmbVer, GmfInt, MapTab, NULL,
                GmfFloat, &VerTab[1][0], &VerTab[ NmbVer ][0],
                GmfFloat, &VerTab[1][1], &VerTab[ NmbVer ][1],
                GmfFloat, &VerTab[1][2], &VerTab[ NmbVer ][2],

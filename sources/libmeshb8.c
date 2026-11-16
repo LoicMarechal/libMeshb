@@ -2,14 +2,14 @@
 
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/*                               LIBMESHB V8.06                               */
+/*                               LIBMESHB V8.07                               */
 /*                                                                            */
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
 /*   Description:        handles .meshb file format I/O                       */
 /*   Author:             Loic MARECHAL                                        */
 /*   Creation date:      dec 09 1999                                          */
-/*   Last modification:  sep 24 2026                                          */
+/*   Last modification:  nov 16 2026                                          */
 /*                                                                            */
 /*----------------------------------------------------------------------------*/
 
@@ -2391,6 +2391,13 @@ int GmfSetBlock(  int64_t MshIdx, int KwdCod, int64_t BegIdx, int64_t EndIdx,
       for(s=FilBegIdx; s<=FilEndIdx; s++)
          for(j=0;j<kwd->SolSiz;j++)
          {
+            if(IntMapTab)
+               UsrDat[j] = UsrBas[j] + (IntMapTab[s] - 1) * UsrLen[j];
+            else if(LngMapTab)
+               UsrDat[j] = UsrBas[j] + (LngMapTab[s] - 1) * UsrLen[j];
+            else
+               UsrDat[j] = UsrBas[j] +            (s - 1) * UsrLen[j];
+
             if(UsrTyp[j] == GmfFloat)
             {
                UsrPtrR32 = (float *)UsrDat[j];
@@ -2417,14 +2424,6 @@ int GmfSetBlock(  int64_t MshIdx, int KwdCod, int64_t BegIdx, int64_t EndIdx,
                fprintf(msh->hdl, " ");
             else
                fprintf(msh->hdl, "\n");
-
-            //UsrDat[j] += UsrLen[j];
-            if(IntMapTab)
-               UsrDat[j] = UsrBas[j] + IntMapTab[s] * UsrLen[j];
-            else if(LngMapTab)
-               UsrDat[j] = UsrBas[j] + LngMapTab[s] * UsrLen[j];
-            else
-               UsrDat[j] = UsrBas[j] + s * UsrLen[j];
          }
 
       msh->BytCnt += GetFilPos(msh) - CurPos;
@@ -2913,9 +2912,6 @@ static int MovLstKwd(GmfMshSct *msh)
    }
    else
       return(0);
-
-   //printf(  "ID %p: last kwd: %d, file pos = %lld, adr ptr next kwd: %lld\n",
-   //         msh, LstKwd, GetFilPos(msh), msh->NexKwdPos );
 
    return(1);
 }
