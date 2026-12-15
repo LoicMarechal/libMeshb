@@ -2,14 +2,14 @@
 
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
-/*                               LIBMESHB V8.07                               */
+/*                               LIBMESHB V8.08                               */
 /*                                                                            */
 /*----------------------------------------------------------------------------*/
 /*                                                                            */
 /*   Description:        handles .meshb file format I/O                       */
 /*   Author:             Loic MARECHAL                                        */
 /*   Creation date:      dec 09 1999                                          */
-/*   Last modification:  nov 16 2026                                          */
+/*   Last modification:  dec 15 2026                                          */
 /*                                                                            */
 /*----------------------------------------------------------------------------*/
 
@@ -514,6 +514,7 @@ static int64_t GetFilPos(GmfMshSct *msh);
 static int64_t GetFilSiz(GmfMshSct *);
 #ifdef WITH_GMF_AIO
 static int     MovLstKwd(GmfMshSct *);
+static int     GetHdrSiz(GmfMshSct *, int);
 #endif
 
 
@@ -2836,14 +2837,16 @@ void GmfSetFloatPrecision(int64_t MshIdx , int FltSiz)
 }
 
 
+#ifdef WITH_GMF_AIO
+
+
 /*----------------------------------------------------------------------------*/
 /* Parallel writing kwd scan: follow the links until the EOF                  */
 /*----------------------------------------------------------------------------*/
 
-#ifdef WITH_GMF_AIO
 static int MovLstKwd(GmfMshSct *msh)
 {
-   int      KwdCod=0, LstKwd=0, NmbTyp;
+   int      KwdCod=0, LstKwd=0;
    int64_t  NexPos=0, EndPos, LstPos=-1, NexKwdPos;
 
    // Get file size
@@ -2888,19 +2891,9 @@ static int MovLstKwd(GmfMshSct *msh)
    // kwd's data and do not update the kwd's link so we set MovLstKwd to 0
    if(msh->mod == GmfStartParallelWrite)
    {
-      // Add the solution header if needed
-      if(msh->KwdTab[ LstKwd ].NmbTyp)
-         NmbTyp = msh->KwdTab[ LstKwd ].NmbTyp + 1;
-      else
-         NmbTyp = 0;
-
-      if(msh->ver <= 2)
-         SetFilPos(msh, msh->NexKwdPos +  8 + NmbTyp * 4);
-      else if(msh->ver == 3)
-         SetFilPos(msh, msh->NexKwdPos + 12 + NmbTyp * 4);
-      else
-         SetFilPos(msh, msh->NexKwdPos + 16 + NmbTyp * 4);
-
+      // Add the kwd header to the last keyword position so that
+      // the file pointer is right at the begining of the data field
+      SetFilPos(msh, msh->NexKwdPos + GetHdrSiz(msh, LstKwd));
       msh->NexKwdPos = 0;
    }
    else if(msh->mod == GmfStopParallelWrite)
@@ -2915,6 +2908,42 @@ static int MovLstKwd(GmfMshSct *msh)
 
    return(1);
 }
+
+
+/*----------------------------------------------------------------------------*/
+/* Compute a keyword header size in bytes                                     */
+/*----------------------------------------------------------------------------*/
+
+static int GetHdrSiz(GmfMshSct *msh, int KwdCod)
+{
+   int siz;
+
+   // A regular kwd is followed by two words:
+   // a pointer to the next kwd and the number of data lines
+   siz = 2 * WrdSiz;
+
+   // Starting from a file V3 the next kwd pointer takes onr more word (32b -> 64b)
+   if(msh->ver >= 3)
+      siz += WrdSiz;
+
+   // Starting from a file V4 the number of lines takes one more word (32b -> 64b)
+   if(msh->ver >= 4)
+      siz += WrdSiz;
+
+   // Solution keywords must add a word to store the number of solution fields
+   // and a word for each solution field
+   if(msh->KwdTab[ KwdCod ].NmbTyp)
+      siz += (msh->KwdTab[ KwdCod ].NmbTyp + 1) * WrdSiz;
+
+   // High Order solution kwd take two additional words to store the degree
+   // and the number of HO nodes
+   if(!strcmp("hr", GmfKwdFmt[ KwdCod ][2]))
+      siz += 2 * WrdSiz;
+
+   return(siz);
+}
+
+
 #endif
 
 
